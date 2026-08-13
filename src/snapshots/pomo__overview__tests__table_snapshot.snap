@@ -1,0 +1,11 @@
+---
+source: src/overview.rs
+expression: "render_table(&rows, \"Today\")"
+---
+Today
+  qrm           2:05  ████████████████████████  73%
+    ps5         1:36
+    (other)     0:29
+  pomo-timer*   0:45  ████████                  26%
+  total         2:50
+  * still running

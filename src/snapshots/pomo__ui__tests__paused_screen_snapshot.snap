@@ -1,0 +1,14 @@
+---
+source: src/ui.rs
+expression: text
+---
+┌ Pomodoro ────────────────────────────────────────────────┐
+│ Project: thesis                                          │
+│ Phase: Work · session 3 · long break every 4 · PAUSED    │
+│                                                          │
+│█████████████████████████████                             │
+│ 12:34 remaining · 12:26 elapsed                          │
+│ Breaks: 5 min short · 15 min long                        │
+│                                                          │
+│ [p] resume  [q] stop  [^c] abort                         │
+└──────────────────────────────────────────────────────────┘

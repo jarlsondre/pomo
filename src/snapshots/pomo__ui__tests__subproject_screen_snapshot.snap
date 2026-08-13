@@ -1,0 +1,14 @@
+---
+source: src/ui.rs
+expression: text
+---
+┌ Pomodoro ────────────────────────────────────────────────┐
+│ Project: qrm · Subproject: ps5                           │
+│ Phase: Work · session 1 · long break every 4             │
+│                                                          │
+│████████████                                              │
+│ 20:00 remaining · 05:00 elapsed                          │
+│ Breaks: 5 min short · 15 min long                        │
+│                                                          │
+│ [s] switch  [b] break  [p] pause  [q] stop  [^c] abort   │
+└──────────────────────────────────────────────────────────┘
