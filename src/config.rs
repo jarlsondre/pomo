@@ -8,12 +8,26 @@ use serde::Deserialize;
 
 use crate::timer::Plan;
 
+/// How much the menu bar companion shows next to its icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MenubarStyle {
+    /// Countdown only: `🍅 12:34`.
+    #[default]
+    Small,
+    /// Project name too: `🍅 qrm/ps5 12:34`.
+    Large,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub work_min: u64,
     pub short_break_min: u64,
     pub long_break_min: u64,
     pub sessions_before_long_break: u32,
+    /// Auto-spawn the menu bar companion on `pomo start`.
+    pub menubar: bool,
+    pub menubar_style: MenubarStyle,
 }
 
 impl Default for Settings {
@@ -23,6 +37,8 @@ impl Default for Settings {
             short_break_min: 5,
             long_break_min: 15,
             sessions_before_long_break: 4,
+            menubar: true,
+            menubar_style: MenubarStyle::Small,
         }
     }
 }
@@ -36,6 +52,8 @@ struct FileConfig {
     short_break_min: Option<u64>,
     long_break_min: Option<u64>,
     sessions_before_long_break: Option<u32>,
+    menubar: Option<bool>,
+    menubar_style: Option<MenubarStyle>,
 }
 
 pub fn config_path() -> Option<PathBuf> {
@@ -71,6 +89,12 @@ impl Settings {
         if let Some(v) = file.sessions_before_long_break {
             s.sessions_before_long_break = v;
         }
+        if let Some(v) = file.menubar {
+            s.menubar = v;
+        }
+        if let Some(v) = file.menubar_style {
+            s.menubar_style = v;
+        }
         Ok(s)
     }
 
@@ -101,6 +125,17 @@ mod tests {
         assert_eq!(s.short_break_min, 5);
         assert_eq!(s.long_break_min, 20);
         assert_eq!(s.sessions_before_long_break, 3);
+    }
+
+    #[test]
+    fn menubar_settings_parse() {
+        let s = Settings::from_toml("menubar = false\nmenubar_style = \"large\"\n").unwrap();
+        assert!(!s.menubar);
+        assert_eq!(s.menubar_style, MenubarStyle::Large);
+        // Defaults: on, small.
+        let d = Settings::default();
+        assert!(d.menubar);
+        assert_eq!(d.menubar_style, MenubarStyle::Small);
     }
 
     #[test]

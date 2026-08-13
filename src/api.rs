@@ -9,8 +9,8 @@ use std::process::exit;
 
 use clap::ValueEnum;
 
-use crate::overview::now_epoch;
-use crate::state::{self, StateFile};
+use pomo_timer::overview::now_epoch;
+use pomo_timer::state::{self, StateFile};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum Field {

@@ -1,7 +1,24 @@
+[workspace]
+members = ["pomo-menubar"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
 [package]
 name = "pomo-timer"
 version = "0.2.0"
 edition = "2021"
+
+[lib]
+name = "pomo_timer"
+path = "src/lib.rs"
 
 [[bin]]
 name = "pomo"
@@ -18,12 +35,5 @@ toml = "0.8"
 [dev-dependencies]
 insta = "1"
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
+[lints]
+workspace = true

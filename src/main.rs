@@ -2,22 +2,17 @@
 //! Work sessions are tracked under <project>, breaks under "break".
 
 mod api;
-mod config;
-mod effects;
-mod export;
-mod overview;
-mod state;
-mod timer;
 mod ui;
 
-use std::fs;
 use std::path::PathBuf;
 use std::process::{exit, Command, Stdio};
+use std::{env, fs, thread};
 
 use clap::{Parser, Subcommand};
+use pomo_timer::config::Settings;
+use pomo_timer::effects::{self, Timew, Tracker};
+use pomo_timer::{export, overview, state};
 
-use crate::config::Settings;
-use crate::effects::{Timew, Tracker};
 use crate::ui::Outcome;
 
 #[derive(Parser)]
@@ -188,6 +183,10 @@ fn run_timer(project: String, overrides: &Overrides) -> Result<(), String> {
         return Err(format!("failed to set Ctrl-C handler: {err}"));
     }
 
+    if settings.menubar {
+        spawn_menubar();
+    }
+
     let outcome = ui::run(project, settings.plan(), &Timew, &mut lock)
         .map_err(|err| format!("terminal error: {err}"))?;
 
@@ -209,6 +208,31 @@ fn run_timer(project: String, overrides: &Overrides) -> Result<(), String> {
             Timew.summary_day();
             Ok(())
         }
+    }
+}
+
+/// Launch the menu bar companion. Fire-and-forget: it's a singleton (a
+/// second instance exits on its own) and it quits itself when the session
+/// ends, so no coordination is needed. Best-effort — a missing companion
+/// binary must never stop the timer.
+fn spawn_menubar() {
+    let sibling = env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("pomo-menubar")));
+    let mut cmd = match sibling {
+        Some(path) if path.exists() => Command::new(path),
+        _ => Command::new("pomo-menubar"),
+    };
+    let spawned = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+    if let Ok(mut child) = spawned {
+        // Reap it whenever it exits so it can't linger as a zombie.
+        thread::spawn(move || {
+            let _ = child.wait();
+        });
     }
 }
 

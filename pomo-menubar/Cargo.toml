@@ -1,0 +1,12 @@
+[package]
+name = "pomo-menubar"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+pomo-timer = { path = ".." }
+tao = "0.36.0"
+tray-icon = "0.24.2"
+
+[lints]
+workspace = true

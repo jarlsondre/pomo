@@ -14,9 +14,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Gauge, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 
-use crate::effects::{dialog, dialog_choice, play_sound, Tracker, POMO_TAG};
-use crate::state::{self, Lock, LockStatus};
-use crate::timer::{Phase, Plan, Session};
+use pomo_timer::effects::{dialog, dialog_choice, play_sound, Tracker, POMO_TAG};
+use pomo_timer::state::{self, Lock, LockStatus};
+use pomo_timer::timer::{Phase, Plan, Session};
 
 const TICK: Duration = Duration::from_millis(200);
 /// Cadence of the reconcile pass (lock inode, state file, timew sync).
