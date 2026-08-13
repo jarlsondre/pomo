@@ -49,7 +49,13 @@ impl Tracker for Timew {
     }
 
     fn export_range(&self, range: &str) -> io::Result<String> {
-        let out = Command::new("timew").args(["export", range]).output()?;
+        // Ranges may be multi-token ("2026-08-09 - 2026-08-18"); timew
+        // wants them as separate CLI arguments.
+        let out = Command::new("timew")
+            .arg("export")
+            .args(range.split_whitespace())
+            .stdin(Stdio::null())
+            .output()?;
         if !out.status.success() {
             return Err(io::Error::other(format!(
                 "timew export failed: {}",

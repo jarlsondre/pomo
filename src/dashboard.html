@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pomo dashboard</title>
+<style>
+  /* Tokyo Night (dark) / Tokyo Night Day (light), matching the terminal. */
+  body {
+    --bg: #16161e;
+    --surface: #1a1b26;
+    --card: #1f2335;
+    --border: #2b3045;
+    --text: #e2e7ff;
+    --muted: #8891b4;
+    --accent: #7aa2f7;
+    --accent-text: #16161e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  body[data-mode="light"] {
+    --bg: #d5d6db;
+    --surface: #e1e2e7;
+    --card: #eff0f3;
+    --border: #a8aecb;
+    --text: #343b58;
+    --muted: #61688a;
+    --accent: #2e7de9;
+    --accent-text: #ffffff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    min-height: 100vh;
+    padding: 32px 20px 60px;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .wordmark { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    font-family: var(--mono); font-size: 13px; border-radius: 6px;
+    padding: 7px 12px; cursor: pointer;
+  }
+  .btn:hover, .btn:focus-visible { color: var(--text); border-color: var(--accent); outline: none; }
+  .btn.toggled { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    background: none; border: none; color: var(--muted); font-family: var(--mono);
+    font-size: 13px; padding: 8px 16px; cursor: pointer; border-right: 1px solid var(--border);
+  }
+  .seg button:last-child { border-right: none; }
+  .seg button:hover { color: var(--text); }
+  .seg button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .seg button.on { background: var(--accent); color: var(--accent-text); font-weight: 700; }
+  .arrow {
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    font-family: var(--mono); font-size: 15px; width: 34px; height: 34px;
+    border-radius: 6px; cursor: pointer;
+  }
+  .arrow:hover, .arrow:focus-visible { color: var(--text); border-color: var(--accent); outline: none; }
+  .period-label { font-size: 14px; font-weight: 600; }
+  .datepick {
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); font-family: var(--mono); font-size: 12px;
+    border-radius: 6px; padding: 7px 9px;
+  }
+  body:not([data-mode="light"]) .datepick { color-scheme: dark; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .card h2 {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 18px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; }
+  .card-head h2 { margin-bottom: 18px; }
+  .mini { font-size: 11px; padding: 4px 9px; margin-bottom: 18px; }
+  .chev { color: var(--muted); display: inline-block; width: 14px; }
+  .prow.haskids { cursor: pointer; }
+  .prow.haskids:hover .chev { color: var(--text); }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 0; }
+
+  .chart-area { display: flex; gap: 12px; }
+  .y-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; padding-bottom: 26px; }
+  .y-axis div { font-size: 11px; color: var(--muted); transform: translateY(-6px); }
+  .plot { position: relative; flex: 1; height: 290px; }
+  .gridline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); opacity: 0.55; }
+  .cols { position: absolute; inset: 0 0 26px 0; display: flex; align-items: flex-end; gap: 4%; padding: 0 2%; }
+  .col { flex: 1; display: flex; flex-direction: column-reverse; height: 100%; justify-content: flex-start; }
+  .colseg { width: 100%; border-radius: 2px; margin-top: 2px; cursor: default; }
+  .colseg:hover { filter: brightness(1.25); }
+  .x-labels { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 4%; padding: 0 2%; }
+  .x-labels div { flex: 1; text-align: center; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .x-labels div.today { color: var(--text); font-weight: 700; }
+
+  .strip { display: flex; height: 26px; border-radius: 4px; overflow: hidden; margin-bottom: 18px; }
+  .strip div { cursor: default; border-right: 2px solid var(--surface); }
+  .strip div:last-child { border-right: none; }
+  .strip div:hover { filter: brightness(1.25); }
+  .rows { display: flex; flex-direction: column; gap: 9px; }
+  .prow { display: grid; grid-template-columns: 14px minmax(120px, 200px) 1fr 70px 44px; gap: 10px; align-items: center; font-size: 13px; }
+  .pdot { width: 9px; height: 9px; border-radius: 2px; }
+  .pbar-track { height: 7px; background: var(--card); border-radius: 3px; overflow: hidden; }
+  .pbar { height: 100%; border-radius: 3px; }
+  .ptime { text-align: right; }
+  .ppct { text-align: right; color: var(--muted); }
+  .crow { font-size: 12px; }
+  .cname { color: var(--muted); padding-left: 14px; }
+  .cbar-track { height: 4px; background: var(--card); border-radius: 2px; overflow: hidden; }
+  .cbar { height: 100%; border-radius: 2px; opacity: 0.5; }
+  .total-line {
+    display: flex; justify-content: space-between; margin-top: 16px; padding-top: 14px;
+    border-top: 1px solid var(--border); font-size: 13px; color: var(--muted);
+  }
+  .total-line b { color: var(--text); font-size: 15px; }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: var(--card); border: 1px solid var(--border); border-radius: 5px;
+    padding: 6px 10px; font-size: 12px; white-space: nowrap; color: var(--text);
+    box-shadow: 0 4px 14px #00000055;
+  }
+  #tip b { font-weight: 600; }
+  #tip .sub { color: var(--muted); }
+
+  footer { text-align: center; font-size: 11px; color: var(--muted); font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="wordmark"><span>🍅</span> pomo</div>
+    <button class="btn" id="cbmode" style="margin-left: auto" title="colorblind-safe palette (Okabe–Ito)">CB</button>
+    <button class="btn" id="theme" title="dark / light">◐</button>
+    <button class="btn" id="refresh" title="refresh data">↻</button>
+  </header>
+
+  <div class="controls">
+    <div class="seg" id="seg">
+      <button data-p="day">Day</button>
+      <button data-p="week" class="on">Week</button>
+      <button data-p="month">Month</button>
+      <button data-p="year">Year</button>
+    </div>
+    <button class="arrow" id="prev" aria-label="previous period">‹</button>
+    <button class="arrow" id="next" aria-label="next period">›</button>
+    <div class="period-label" id="plabel"></div>
+    <button class="btn" id="today" style="margin-left: auto">today</button>
+    <input type="date" class="datepick" id="datepick" title="jump to a day">
+  </div>
+
+  <div class="card" id="colcard">
+    <h2 id="coltitle"></h2>
+    <div class="chart-area">
+      <div class="y-axis" id="yaxis"></div>
+      <div class="plot">
+        <div id="grids"></div>
+        <div class="cols" id="cols"></div>
+        <div class="x-labels" id="xlabels"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2 id="tottitle"></h2>
+      <button class="btn mini" id="collall" style="display: none">collapse all</button>
+    </div>
+    <div id="totbody"></div>
+  </div>
+
+  <footer>work time only, breaks not counted · all data stays on this machine</footer>
+</div>
+
+<div id="tip"></div>
+
+<script>
+  "use strict";
+  const PALETTES = {
+    dark:  { plain: ["#7aa2f7", "#bb9af7", "#9ece6a", "#7dcfff", "#e0af68", "#f7768e", "#73daca"],
+             cb:    ["#56b4e9", "#e69f00", "#009e73", "#f0e442", "#cc79a7", "#0072b2", "#d55e00"] },
+    light: { plain: ["#2e7de9", "#7847bd", "#587539", "#007197", "#8c6c3e", "#f52a65", "#118c74"],
+             cb:    ["#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#000000"] },
+  };
+  let mode = localStorage.getItem("pomo-mode") || "dark";
+  let cb = localStorage.getItem("pomo-cb") === "1";
+
+  // Color per project: hash-preferred slot for cross-view stability, with
+  // linear probing so two projects never share a color within one view.
+  function hashIdx(s, n) { let h = 9; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 387420489); return (h >>> 0) % n; }
+  let colorMap = {};
+  function assignColors(names) {
+    const pal = PALETTES[mode][cb ? "cb" : "plain"];
+    const used = new Set();
+    colorMap = {};
+    [...names].sort().forEach(n => {
+      const want = hashIdx(n, pal.length);
+      for (let k = 0; k < pal.length; k++) {
+        const slot = (want + k) % pal.length;
+        if (!used.has(slot)) { used.add(slot); colorMap[n] = pal[slot]; return; }
+      }
+      colorMap[n] = pal[want]; // more projects than colors: reuse
+    });
+  }
+  const colorOf = name => colorMap[name] || "#888888";
+
+  const el = id => document.getElementById(id);
+  const H = 3600;
+  const fmt = s => {
+    const h = Math.floor(s / H), m = Math.round((s % H) / 60);
+    return h > 0 ? h + "h " + String(m).padStart(2, "0") + "m" : m + "m";
+  };
+  const TITLES = { week: "Per day", month: "Per week", year: "Per month" };
+  const STEP_DAYS = { day: 1, week: 7 };
+
+  let period = "week";
+  let anchor = new Date(); // local date being viewed
+
+  const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  function shift(dir) {
+    if (period in STEP_DAYS) anchor.setDate(anchor.getDate() + dir * STEP_DAYS[period]);
+    else if (period === "month") anchor.setMonth(anchor.getMonth() + dir, 1);
+    else anchor.setFullYear(anchor.getFullYear() + dir);
+  }
+
+  const tip = el("tip");
+  function showTip(e, name, secs, share) {
+    tip.style.display = "block";
+    tip.innerHTML = "<b>" + esc(name) + "</b> · " + fmt(secs) + " <span class='sub'>(" + share + "%)</span>";
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 190) + "px";
+    tip.style.top = (e.clientY - 10) + "px";
+  }
+  const hideTip = () => { tip.style.display = "none"; };
+  const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  let data = null;
+  // Open by default; user's collapse choices survive period switches.
+  const collapsed = new Set();
+
+  async function load() {
+    const url = "/data?period=" + period + "&date=" + iso(anchor) + "&tz=" + new Date().getTimezoneOffset();
+    try {
+      const res = await fetch(url);
+      data = await res.json();
+    } catch (e) {
+      data = { label: "server unreachable — is pomo dashboard still running?", buckets: [], totals: {} };
+    }
+    render();
+  }
+
+  const DRILL = { week: "day", month: "week", year: "month" };
+
+  function render() {
+    if (!data) return;
+    hideTip();
+    el("plabel").textContent = data.label;
+    el("datepick").value = iso(anchor);
+    document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.p === period));
+    el("cbmode").classList.toggle("toggled", cb);
+    document.body.dataset.mode = mode === "light" ? "light" : "";
+
+    const buckets = data.buckets || [];
+    const totals = data.totals || {};
+    const allNames = new Set(Object.keys(totals));
+    buckets.forEach(b => Object.keys(b.projects).forEach(n => allNames.add(n)));
+    assignColors(allNames);
+
+    el("colcard").style.display = period === "day" ? "none" : "";
+
+    if (period !== "day") {
+      el("coltitle").textContent = TITLES[period] || "";
+      const bucketTotals = buckets.map(b => Object.values(b.projects).reduce((a, x) => a + x, 0));
+      const max = Math.max(...bucketTotals, H);
+      const step = max > 40*H ? 20*H : max > 10*H ? 5*H : max > 4*H ? 2*H : H;
+      const top = Math.ceil(max / step) * step;
+
+      const grids = el("grids"); grids.innerHTML = "";
+      const yaxis = el("yaxis"); yaxis.innerHTML = "";
+      for (let v = top; v >= 0; v -= step) {
+        const g = document.createElement("div");
+        g.className = "gridline";
+        g.style.bottom = (26 + v / top * (290 - 26)) + "px";
+        grids.appendChild(g);
+        const y = document.createElement("div");
+        y.textContent = v / H + "h";
+        yaxis.appendChild(y);
+      }
+
+      const cols = el("cols"); cols.innerHTML = "";
+      const xl = el("xlabels"); xl.innerHTML = "";
+      buckets.forEach((b, i) => {
+        const col = document.createElement("div"); col.className = "col";
+        const total = bucketTotals[i];
+        Object.keys(b.projects).sort().forEach(n => {
+          const secs = b.projects[n];
+          const seg = document.createElement("div");
+          seg.className = "colseg";
+          seg.style.height = "calc(" + (secs / top * 100) + "% - 2px)";
+          seg.style.background = colorOf(n);
+          seg.addEventListener("mousemove", e => showTip(e, n, secs, total ? Math.round(secs / total * 100) : 0));
+          seg.addEventListener("mouseleave", hideTip);
+          col.appendChild(seg);
+        });
+        // Click a column to zoom into it (week→day, month→week, year→month).
+        col.style.cursor = "zoom-in";
+        col.title = "open " + b.label;
+        col.addEventListener("click", () => {
+          const [y, m, d] = b.date.split("-").map(Number);
+          anchor = new Date(y, m - 1, d);
+          period = DRILL[period];
+          load();
+        });
+        cols.appendChild(col);
+        const x = document.createElement("div");
+        x.textContent = b.label;
+        x.title = b.label;
+        if (b.today) x.className = "today";
+        xl.appendChild(x);
+      });
+    }
+
+    const names = Object.keys(totals).sort((a, b) => totals[b].secs - totals[a].secs);
+    const grand = names.reduce((a, n) => a + totals[n].secs, 0);
+    el("tottitle").textContent = period[0].toUpperCase() + period.slice(1) + " total";
+
+    const body = el("totbody");
+    if (!grand) {
+      body.innerHTML = "<div class='empty'>no work tracked in this period</div>";
+      return;
+    }
+    body.innerHTML = "<div class='strip' id='strip'></div><div class='rows' id='rows'></div>" +
+      "<div class='total-line'><span>total tracked</span><b>" + fmt(grand) + "</b></div>";
+
+    const strip = el("strip");
+    const rows = el("rows");
+    const maxT = Math.max(...names.map(n => totals[n].secs));
+    const withKids = names.filter(n => Object.keys(totals[n].children || {}).length);
+    names.forEach(n => {
+      const secs = totals[n].secs;
+      const share = secs / grand;
+      const s = document.createElement("div");
+      s.style.width = (share * 100) + "%";
+      s.style.background = colorOf(n);
+      s.addEventListener("mousemove", e => showTip(e, n, secs, Math.round(share * 100)));
+      s.addEventListener("mouseleave", hideTip);
+      strip.appendChild(s);
+
+      const children = totals[n].children || {};
+      const hasKids = Object.keys(children).length > 0;
+      const isOpen = hasKids && !collapsed.has(n);
+
+      const r = document.createElement("div");
+      r.className = "prow" + (hasKids ? " haskids" : "");
+      r.innerHTML =
+        "<div class='pdot' style='background:" + colorOf(n) + "'></div>" +
+        "<div>" + (hasKids ? "<span class='chev'>" + (isOpen ? "▾" : "▸") + "</span>" : "") + esc(n) + "</div>" +
+        "<div class='pbar-track'><div class='pbar' style='width:" + (secs / maxT * 100) + "%;background:" + colorOf(n) + "'></div></div>" +
+        "<div class='ptime'>" + fmt(secs) + "</div>" +
+        "<div class='ppct'>" + Math.round(share * 100) + "%</div>";
+      if (hasKids) {
+        r.title = (isOpen ? "collapse" : "expand") + " subprojects";
+        r.addEventListener("click", () => {
+          if (collapsed.has(n)) collapsed.delete(n); else collapsed.add(n);
+          render();
+        });
+      }
+      rows.appendChild(r);
+
+      // Subproject breakdown: indented, with thin bars on the parent's
+      // scale so child widths visually compose into the parent's bar.
+      if (isOpen) {
+        Object.keys(children).sort((a, b) => children[b] - children[a]).forEach(c => {
+          const cr = document.createElement("div");
+          cr.className = "prow crow";
+          cr.innerHTML =
+            "<div></div>" +
+            "<div class='cname'>" + esc(c) + "</div>" +
+            "<div class='cbar-track'><div class='cbar' style='width:" + (children[c] / maxT * 100) + "%;background:" + colorOf(n) + "'></div></div>" +
+            "<div class='ptime cname'>" + fmt(children[c]) + "</div>" +
+            "<div></div>";
+          rows.appendChild(cr);
+        });
+      }
+    });
+
+    // Collapse/expand all — only shown when subprojects exist at all.
+    const collall = el("collall");
+    collall.style.display = withKids.length ? "" : "none";
+    const allCollapsed = withKids.every(n => collapsed.has(n));
+    collall.textContent = allCollapsed ? "expand all" : "collapse all";
+    collall.onclick = () => {
+      if (allCollapsed) withKids.forEach(n => collapsed.delete(n));
+      else withKids.forEach(n => collapsed.add(n));
+      render();
+    };
+  }
+
+  document.querySelectorAll("#seg button").forEach(b =>
+    b.addEventListener("click", () => { period = b.dataset.p; load(); }));
+  el("prev").addEventListener("click", () => { shift(-1); load(); });
+  el("next").addEventListener("click", () => { shift(1); load(); });
+  el("refresh").addEventListener("click", load);
+  el("today").addEventListener("click", () => { anchor = new Date(); load(); });
+  el("cbmode").addEventListener("click", () => { cb = !cb; localStorage.setItem("pomo-cb", cb ? "1" : "0"); render(); });
+  el("theme").addEventListener("click", () => {
+    mode = mode === "dark" ? "light" : "dark";
+    localStorage.setItem("pomo-mode", mode);
+    render();
+  });
+  el("datepick").addEventListener("change", e => {
+    const [y, m, d] = e.target.value.split("-").map(Number);
+    if (!y) return;
+    anchor = new Date(y, m - 1, d);
+    period = "day";
+    load();
+  });
+
+  el("datepick").value = iso(anchor);
+  load();
+</script>
+</body>
+</html>

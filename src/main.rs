@@ -2,6 +2,7 @@
 //! Work sessions are tracked under <project>, breaks under "break".
 
 mod api;
+mod dashboard;
 mod ui;
 
 use std::path::PathBuf;
@@ -58,6 +59,11 @@ enum Cmd {
         #[arg(value_enum)]
         field: api::Field,
     },
+    /// Serve the local web dashboard (127.0.0.1 only)
+    Dashboard {
+        #[arg(long, default_value_t = dashboard::DEFAULT_PORT)]
+        port: u16,
+    },
     /// Print a summary of tracked time per project
     Overview {
         /// Period: today (default), yesterday, week, lastweek, month,
@@ -100,6 +106,7 @@ fn main() {
             api::run(field);
             Ok(())
         }
+        Cmd::Dashboard { port } => dashboard::run(port),
         Cmd::Overview { ref period } => run_overview(period.as_deref().unwrap_or("today")),
     };
     if let Err(err) = result {
